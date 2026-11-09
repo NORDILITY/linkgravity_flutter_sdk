@@ -5,11 +5,11 @@ All notable changes to the LinkGravity Flutter SDK will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-11-09
 
 ### Removed
-- **Breaking:** `LinkGravityConfig.enableAutoResolution`. Nothing read it, so setting it did nothing. Short codes are always resolved by `handleDeepLinks`. Delete the argument.
-- **Breaking:** `LinkGravityConfig.trackLifecycleEvents`. Nothing read it either, and no lifecycle events were ever tracked. Delete the argument.
+- **Breaking:** Removed `enableAutoResolution` from the `LinkGravityConfig` constructor and `copyWith`. Remove the argument from both call sites. `handleDeepLinks` still resolves eligible short links automatically.
+- **Breaking:** Removed `trackLifecycleEvents` from the `LinkGravityConfig` constructor and `copyWith`. Remove the argument from both call sites. The SDK never used it to track lifecycle events.
 - The published package no longer includes `web/` (a standalone JavaScript SDK the plugin never used), `CLAUDE.md` or `devtools_options.yaml`.
 
 ### Documentation
