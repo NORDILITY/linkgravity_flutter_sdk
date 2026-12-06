@@ -5,6 +5,8 @@
 
 A Flutter SDK for deferred deep linking, link management, and attribution. Works with any navigation system including [FlutterFlow](https://www.flutterflow.io/).
 
+FlutterFlow: see https://docs.linkgravity.io/guides/flutterflow
+
 ## Installation
 
 ```yaml
@@ -20,7 +22,7 @@ flutter pub get
 
 ### Prerequisite
 
-Your app needs to be created in Android Console and or the apple app store (they do not have to be released yet), to get keys for the respective OS to verify the links.
+Your app needs to be created in Google Play Console and or the apple app store (they do not have to be released yet), to get keys for the respective OS to verify the links.
 iOS see [setup universal links](https://docs.flutter.dev/cookbook/navigation/set-up-universal-links)
 Android see [setup app links](https://docs.flutter.dev/cookbook/navigation/set-up-app-links).
 
@@ -60,15 +62,16 @@ LinkGravityClient.instance.handleDeepLinks(
 );
 ```
 
+If the short code is unknown or the device is offline, `onNavigate` receives the raw path instead (e.g. `/summer`), so your router needs a fallback for unknown routes.
+
 ### 3. Deferred Deep Linking
 
 Deferred deep linking works **automatically on first app launch** — no extra code required. The SDK:
 
-- **Android**: Uses the Play Install Referrer API for 100% deterministic matching, with fingerprint fallback
-- **iOS**: Uses fingerprint matching (~85-90% accuracy)
+- **Android**: Uses the Google Play Install Referrer for installs from Google Play (exact, up to 90 days), with best-effort matching for other installs.
+- **iOS**: Best-effort matching. A match is made within 24 hours when the network address matches, or within 30 minutes when it doesn't (iCloud Private Relay, VPN, Wi-Fi ↔ mobile data).
 
 The matched deep link flows through the same `handleDeepLinks` callback you set up above.
-<!-- Tested until here -->
 
 ## Create & Manage Links
 
@@ -133,14 +136,18 @@ Replace `{your_project_subdomain}` with your LinkGravity subdomain.
 The package name is the `applicationId` in `build.gradle.kts` (Kotlin DSL) or `build.gradle` (Groovy).
 
 ```xml
+<meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+
 <intent-filter android:autoVerify="true">
     <action android:name="android.intent.action.VIEW" />
     <category android:name="android.intent.category.DEFAULT" />
     <category android:name="android.intent.category.BROWSABLE" />
-    <data android:scheme="http" android:host="{your_project_subdomain}.linkg.io" />
-    <data android:scheme="https" />
+    <data android:scheme="https" android:host="{your_project_subdomain}.linkg.io" />
 </intent-filter>
 ```
+
+The metadata tag turns off Flutter's own deep linking (on by default since Flutter 3.27). The SDK receives links through `app_links`, and with Flutter's handling also on, your router gets `/<shortCode>` and navigates before the SDK has resolved it.
+
 To test deep links in Android emulator without having sha256 fingerprint of you apk, configure your app in the emulator to accept external links.
 
 **iOS configuration**
@@ -162,6 +169,44 @@ To test deep links in Android emulator without having sha256 fingerprint of you 
 </plist>
 ```
 
+3. In `ios/Runner/Info.plist`, turn off Flutter's own deep linking inside the top-level `<dict>`:
+
+```xml
+<key>FlutterDeepLinkingEnabled</key>
+<false/>
+```
+
+The SDK receives links through `app_links`. With Flutter's handling also on (the default since Flutter 3.27), your router gets `/<shortCode>` and navigates before the SDK has resolved it.
+
+### Custom URL scheme (in-app browsers)
+
+In-app browsers (Instagram, Facebook, etc.) often don't open Universal Links or App Links. LinkGravity then falls back to the custom URL scheme set in the LinkGravity app panel. That scheme must also be registered in your app.
+
+**iOS** (`ios/Runner/Info.plist`):
+
+```xml
+<key>CFBundleURLTypes</key>
+<array>
+  <dict>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>yourscheme</string>
+    </array>
+  </dict>
+</array>
+```
+
+**Android** (`AndroidManifest.xml`, a separate intent filter inside the same `<activity>`, without `autoVerify`):
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="yourscheme" />
+</intent-filter>
+```
+
 ## Configuration
 
 ```dart
@@ -177,7 +222,7 @@ await LinkGravityClient.initialize(
     batchSize: 20,                    // Events per batch (1-100)
     batchTimeout: Duration(seconds: 30),
     requestTimeout: Duration(seconds: 30),
-    linkHosts: ['yourproject.linkg.io'], // Hosts treated as LinkGravity links (default: all http(s) links)
+    linkHosts: ['{your_project_subdomain}.linkg.io'], // Hosts treated as LinkGravity links (default: all http(s) links)
     globalMetadata: {'appFlavor': 'prod'}, // Added to every tracked event (default: none)
     debugSimulateFirstLaunch: false,  // Re-run the deferred link lookup on every launch (default: false)
   ),

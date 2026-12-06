@@ -247,8 +247,8 @@ class _MyHomePageState extends State<MyHomePage> {
                     const SizedBox(height: 8),
                     Text(
                       Platform.isAndroid
-                          ? 'Method: Play Install Referrer (100% accurate)'
-                          : 'Method: Fingerprint Matching (~85-90% accurate)',
+                          ? 'Method: Play Install Referrer'
+                          : 'Method: Best-effort matching',
                       style: TextStyle(
                         color: Platform.isAndroid
                             ? Colors.green

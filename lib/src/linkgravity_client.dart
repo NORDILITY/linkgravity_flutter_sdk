@@ -286,8 +286,10 @@ class LinkGravityClient {
   /// Handle deferred deep link on first app launch
   ///
   /// Uses the best available matching method:
-  /// - Android: Play Install Referrer (deterministic, 100% accuracy) → Fingerprint (fallback)
-  /// - iOS: Fingerprint only (probabilistic, ~85-90% accuracy)
+  /// - Android: Google Play Install Referrer for installs from Google Play
+  ///   (exact, up to 90 days) → best-effort matching for other installs
+  /// - iOS: best-effort matching only (24 hours when the network address
+  ///   matches, 30 minutes when it doesn't)
   Future<void> _handleDeferredDeepLink() async {
     LinkGravityLogger.info('🔍 Starting deferred deep link check...');
 

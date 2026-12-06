@@ -28,9 +28,14 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" android:host="yourapp.dev-links.linkgravity.io" />
-                <data android:scheme="https" />
+                <data android:scheme="https" android:host="yourapp.dev-links.linkgravity.io" />
             </intent-filter>
+            <!-- The SDK receives links via app_links. Flutter's own deep linking
+                 (on by default since Flutter 3.27) would hand /<shortCode> to the
+                 router before the SDK has resolved it. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
