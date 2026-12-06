@@ -5,6 +5,26 @@ All notable changes to the LinkGravity Flutter SDK will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-06
+
+### Fixed
+- **Links opened through a custom URL scheme no longer leak a `url` parameter into your routes.** When an in-app browser falls back to the URL scheme, the redirect server opens `<scheme>://<shortCode>?url=<route>`, and the SDK forwarded that `url` onto the resolved route, so your router received e.g. `/product/123?url=%2Fproduct%2F123`. It is now stripped for custom-scheme links only. An https link or a deferred route keeps a `url` parameter of your own.
+
+### Deprecated
+- `LinkParams.metadata`, `tags` and `campaignId`, and `DeepLinkConfig.iosAppStoreUrl`, `androidPlayStoreUrl`, `customScheme` and `params`. They were accepted and then silently dropped: none of them was ever sent, and the backend has no field for them. Store URLs and the URL scheme are set once per app in the LinkGravity dashboard. Passing them now shows a deprecation warning instead of suggesting the value was stored. They will be removed in 0.7.0.
+
+### Removed
+- **Breaking:** `lib/flutterflow/` (`actions.dart` and its README). It is a removal in a patch release because the SDK has no production users yet; if you imported `package:linkgravity_flutter_sdk/flutterflow/actions.dart`, use the custom actions in the [FlutterFlow guide](https://docs.linkgravity.io/guides/flutterflow) instead. The folder had drifted from the SDK: its actions took a single API key, none of them called `handleDeepLinks`, and its README pointed at a file that doesn't exist.
+
+### Documentation
+- The install line said `^0.5.0`, which was never published, so copying it made `flutter pub get` fail. It now says `^0.6.0`.
+- **The platform setup now works as written.** The Android snippet promised a metadata tag it didn't contain. Without `flutter_deeplinking_enabled` = false (Android) and `FlutterDeepLinkingEnabled` = false (iOS), Flutter 3.27+ hands `/<shortCode>` to your router before the SDK has resolved it. The Android intent filter is now a single https line with its host; http doesn't take part in App Links verification.
+- New section on registering the custom URL scheme, which in-app browsers fall back to.
+- `handleDeepLinks` documents that an unknown short code or an offline device delivers the raw path (e.g. `/summer`), so your router needs an unknown-route fallback.
+- Removed the "100% deterministic" and "~85-90% accuracy" claims, which nothing measured. The README now states what the matching actually does: the Install Referrer for Google Play installs (90 days), otherwise best-effort matching within 24 hours, or 30 minutes when the network address differs.
+- The example app matches the README's native setup.
+- The API docs' quick start no longer shows code that doesn't compile (`deepLink.path` on what is a `String`). It also listened to the raw `onDeepLink` stream, which skips short-code resolution; it now uses `handleDeepLinks`, like the README.
+
 ## [0.6.0] - 2026-11-09
 
 ### Removed
