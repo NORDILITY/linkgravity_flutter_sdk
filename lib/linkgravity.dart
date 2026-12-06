@@ -22,7 +22,8 @@
 /// // Initialize SDK
 /// final linkGravity = await LinkGravityClient.initialize(
 ///   baseUrl: 'https://api.linkgravity.io',
-///   apiKey: 'your-api-key',
+///   iosApiKey: 'your-ios-api-key',
+///   androidApiKey: 'your-android-api-key',
 /// );
 ///
 /// // Create a link
@@ -35,10 +36,11 @@
 ///   ),
 /// );
 ///
-/// // Listen for deep links
-/// linkGravity.onDeepLink.listen((deepLink) {
-///   print('Deep link: ${deepLink.path}');
-/// });
+/// // Handle deep links (regular and deferred). The SDK resolves the short
+/// // code and passes the final route, e.g. "/product/123".
+/// linkGravity.handleDeepLinks(
+///   onNavigate: (path) => router.go(path),
+/// );
 /// ```
 library linkgravity_flutter_sdk;
 

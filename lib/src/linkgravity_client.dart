@@ -37,10 +37,11 @@ import 'utils/logger.dart';
 ///   LinkParams(longUrl: 'https://example.com/product/123'),
 /// );
 ///
-/// // Listen for deep links
-/// linkGravity.onDeepLink.listen((link) {
-///   print('Deep link opened: $link');
-/// });
+/// // Handle deep links (regular and deferred). The SDK resolves the short
+/// // code and passes the final route, e.g. "/product/123".
+/// linkGravity.handleDeepLinks(
+///   onNavigate: (path) => router.go(path),
+/// );
 /// ```
 class LinkGravityClient {
   /// Singleton instance
