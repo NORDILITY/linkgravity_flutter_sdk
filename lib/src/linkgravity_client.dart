@@ -622,6 +622,40 @@ class LinkGravityClient {
     }
     if (link.isEmpty || link == '/') return;
 
+    // A pre-resolved deferred link without an in-app route arrives as its full
+    // web destination URL (e.g. "https://example.com/sale"). Preserve the scheme
+    // and host verbatim (stripping only internal `lgr_cid`) so the host app's
+    // `target.startsWith('http')` check can hand it to `url_launcher`.
+    if (isResolved &&
+        (link.startsWith('http://') || link.startsWith('https://'))) {
+      final uri = Uri.tryParse(link);
+      if (uri == null) return;
+      final String cleanUrl;
+      if (uri.queryParametersAll.containsKey('lgr_cid')) {
+        // Rebuilt with the Uri constructor rather than `uri.replace`: there a
+        // null `queryParameters` means "keep the existing query", so a link
+        // whose only parameter was lgr_cid kept it. queryParametersAll keeps
+        // repeated parameters (a=1&a=2) intact.
+        final cleanedParams =
+            Map<String, List<String>>.from(uri.queryParametersAll)
+              ..remove('lgr_cid');
+        cleanUrl = Uri(
+          scheme: uri.scheme,
+          userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+          host: uri.host,
+          port: uri.hasPort ? uri.port : null,
+          path: uri.path,
+          queryParameters: cleanedParams.isEmpty ? null : cleanedParams,
+          fragment: uri.hasFragment ? uri.fragment : null,
+        ).toString();
+      } else {
+        cleanUrl = link;
+      }
+      LinkGravityLogger.info('✅ Pre-resolved web URL, navigating: $cleanUrl');
+      _globalOnNavigate!(cleanUrl);
+      return;
+    }
+
     final (path, params) = _splitLink(link);
     if (path.isEmpty || path == '/') return;
 
