@@ -104,7 +104,6 @@ class _MyHomePageState extends State<MyHomePage> {
           title: 'Demo Product',
           deepLinkConfig: DeepLinkConfig(
             deepLinkPath: '/product/123',
-            params: {'ref': 'demo'},
           ),
         ),
       );

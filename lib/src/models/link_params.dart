@@ -1,9 +1,23 @@
+// The deprecated fields below still round-trip through this file's own
+// toJson/fromJson until they are removed in 0.7.0.
+// ignore_for_file: deprecated_member_use_from_same_package
+
 /// Configuration for deep linking behavior
 class DeepLinkConfig {
-  /// iOS App Store URL
+  /// Ignored. Never sent to the backend, which has no per-link store URL.
+  ///
+  /// Store URLs are set once per app in the LinkGravity dashboard.
+  @Deprecated(
+      'Ignored: store URLs are set once per app in the LinkGravity dashboard. '
+      'Will be removed in 0.7.0.')
   final String? iosAppStoreUrl;
 
-  /// Android Play Store URL
+  /// Ignored. Never sent to the backend, which has no per-link store URL.
+  ///
+  /// Store URLs are set once per app in the LinkGravity dashboard.
+  @Deprecated(
+      'Ignored: store URLs are set once per app in the LinkGravity dashboard. '
+      'Will be removed in 0.7.0.')
   final String? androidPlayStoreUrl;
 
   /// Fallback URL if app is not installed
@@ -12,18 +26,38 @@ class DeepLinkConfig {
   /// Deep link path (e.g., "/product/123")
   final String? deepLinkPath;
 
-  /// Additional deep link parameters
+  /// Ignored. Never sent to the backend, which has no field for per-link
+  /// deep link parameters.
+  @Deprecated('Ignored: the backend has no field for per-link deep link '
+      'parameters. Will be removed in 0.7.0.')
   final Map<String, String>? params;
 
-  /// Custom URL scheme (e.g., "linkgravity", "myapp")
+  /// Ignored. Never sent to the backend, which has no per-link URL scheme.
+  ///
+  /// The custom URL scheme is set once per app in the LinkGravity dashboard
+  /// (and registered in the app, see the README).
+  @Deprecated(
+      'Ignored: the URL scheme is set once per app in the LinkGravity '
+      'dashboard. Will be removed in 0.7.0.')
   final String? customScheme;
 
   DeepLinkConfig({
+    @Deprecated(
+        'Ignored: store URLs are set once per app in the LinkGravity dashboard. '
+        'Will be removed in 0.7.0.')
     this.iosAppStoreUrl,
+    @Deprecated(
+        'Ignored: store URLs are set once per app in the LinkGravity dashboard. '
+        'Will be removed in 0.7.0.')
     this.androidPlayStoreUrl,
     this.fallbackUrl,
     this.deepLinkPath,
+    @Deprecated('Ignored: the backend has no field for per-link deep link '
+        'parameters. Will be removed in 0.7.0.')
     this.params,
+    @Deprecated(
+        'Ignored: the URL scheme is set once per app in the LinkGravity '
+        'dashboard. Will be removed in 0.7.0.')
     this.customScheme,
   });
 
@@ -70,16 +104,22 @@ class LinkParams {
   /// When the link expires
   final DateTime? expiresAt;
 
-  /// Custom metadata as key-value pairs
+  /// Ignored. Never sent to the backend, which has no field for link metadata.
+  @Deprecated('Ignored: the backend has no field for link metadata. '
+      'Will be removed in 0.7.0.')
   final Map<String, dynamic>? metadata;
 
   /// Deep linking configuration
   final DeepLinkConfig? deepLinkConfig;
 
-  /// Tags for organizing links
+  /// Ignored. Never sent to the backend, which has no field for link tags.
+  @Deprecated('Ignored: the backend has no field for link tags. '
+      'Will be removed in 0.7.0.')
   final List<String>? tags;
 
-  /// Campaign identifier
+  /// Ignored. Never sent to the backend, which has no campaign id on links.
+  @Deprecated('Ignored: the backend has no campaign id on links. '
+      'Will be removed in 0.7.0.')
   final String? campaignId;
 
   /// UTM parameters
@@ -91,9 +131,15 @@ class LinkParams {
     this.title,
     this.startsAt,
     this.expiresAt,
+    @Deprecated('Ignored: the backend has no field for link metadata. '
+        'Will be removed in 0.7.0.')
     this.metadata,
     this.deepLinkConfig,
+    @Deprecated('Ignored: the backend has no field for link tags. '
+        'Will be removed in 0.7.0.')
     this.tags,
+    @Deprecated('Ignored: the backend has no campaign id on links. '
+        'Will be removed in 0.7.0.')
     this.campaignId,
     this.utmParams,
   });
