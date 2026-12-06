@@ -629,9 +629,20 @@ class LinkGravityClient {
     // params before they're forwarded; passing it through to the host app's
     // router would leak an internal id.
     final lgrCid = params['lgr_cid'];
-    final forwardedParams = lgrCid == null
-        ? params
-        : (Map<String, String>.from(params)..remove('lgr_cid'));
+
+    // When the app opens through the URL-scheme fallback, the redirect server
+    // builds `<scheme>://<shortCode>?url=<route>`. That `url` is the server's
+    // own bookkeeping, not the customer's; forwarding it would hand the
+    // router e.g. `/product/123?url=%2Fproduct%2F123`. Only custom-scheme
+    // links are affected: an https link or a plain (deferred) path may carry
+    // a `url` parameter of the customer's own, which is kept.
+    final scheme = link.contains('://') ? Uri.tryParse(link)?.scheme : null;
+    final isCustomScheme =
+        scheme != null && scheme != 'http' && scheme != 'https';
+
+    final forwardedParams = Map<String, String>.from(params)
+      ..remove('lgr_cid');
+    if (isCustomScheme) forwardedParams.remove('url');
 
     if (isResolved) {
       final finalPath = _appendQueryParams(path, forwardedParams);

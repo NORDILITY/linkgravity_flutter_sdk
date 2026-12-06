@@ -191,6 +191,59 @@ void main() {
     });
   });
 
+  group('url parameter from the URL-scheme fallback', () {
+    test('custom-scheme link: url and lgr_cid are stripped, others kept',
+        () async {
+      final client = buildClient(linkHosts: ['lg.example']);
+
+      final navigated = await processAndAwait(
+        client,
+        'tappicknew://abc?url=%2Fproduct%2F123&lgr_cid=ck_1&promo=summer',
+      );
+
+      final uri = Uri.parse(navigated);
+      expect(uri.path, '/details');
+      expect(uri.queryParameters.containsKey('url'), isFalse);
+      expect(uri.queryParameters.containsKey('lgr_cid'), isFalse);
+      expect(uri.queryParameters['promo'], 'summer');
+    });
+
+    test('https link: the customer\'s own url parameter is kept', () async {
+      final client = buildClient(linkHosts: ['lg.example']);
+
+      final navigated = await processAndAwait(
+        client,
+        'https://lg.example/abc?url=x&lgr_cid=ck_1',
+      );
+
+      final uri = Uri.parse(navigated);
+      expect(uri.queryParameters['url'], 'x');
+      expect(uri.queryParameters.containsKey('lgr_cid'), isFalse);
+    });
+
+    test('pre-resolved deferred path: the customer\'s own url is kept',
+        () async {
+      final client = buildClient(linkHosts: ['lg.example']);
+      final completer = Completer<String>();
+      client.handleDeepLinks(onNavigate: (path) {
+        if (!completer.isCompleted) completer.complete(path);
+      });
+
+      await client.processDeepLink(
+        '/search?url=x',
+        isResolved: true,
+        isFromDeferredMatch: true,
+      );
+      final uri = Uri.parse(
+        await completer.future.timeout(const Duration(seconds: 5)),
+      );
+
+      expect(uri.path, '/search');
+      expect(uri.queryParameters['url'], 'x');
+      expect(capturedResolveCalls, isEmpty);
+    });
+  });
+
   group('Host gating via config.linkHosts', () {
     test('http link to a host NOT in linkHosts skips /resolve entirely',
         () async {
