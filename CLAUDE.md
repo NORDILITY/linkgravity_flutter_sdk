@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **LinkGravity Flutter SDK** - A Flutter plugin for deferred deep linking, link generation, and app-to-app attribution. The SDK is designed to be fully compatible with FlutterFlow while maintaining standard Flutter best practices.
 
 **Key Capabilities:**
-- **Deferred Deep Linking**: Android (100% deterministic via Play Install Referrer API), iOS (85-90% probabilistic via fingerprint matching)
+- **Deferred Deep Linking**: Android (exact via Play Install Referrer for Google Play installs, best-effort otherwise), iOS (best-effort fingerprint matching). No accuracy figures: nothing measures them, so don't put percentages in docs
 - **Link Creation**: Create LinkGravity short links (`createDynamicLink`). Retrieval and
   mutation were removed in 0.4.0 — those routes are session-authenticated, so the public
   key an app ships with could never pass
@@ -93,7 +93,7 @@ flutter run
 
 **Android Native** ([android/src/main/kotlin/](android/src/main/kotlin/))
 - `LinkGravityFlutterSdkPlugin.kt` - Flutter plugin registration
-- `InstallReferrerHandler.kt` - Play Install Referrer API integration (100% deterministic matching)
+- `InstallReferrerHandler.kt` - Play Install Referrer API integration (exact matching for Google Play installs)
 - Requires `com.android.installreferrer:installreferrer:2.2` dependency
 
 **iOS Native** ([ios/Classes/](ios/Classes/))
@@ -113,11 +113,11 @@ The `DeferredDeepLinkService` includes retry logic with exponential backoff (3 a
 
 ## FlutterFlow Specifics
 
-**FlutterFlow Integration Files** ([lib/flutterflow/](lib/flutterflow/))
-- `actions.dart` - Pre-built Custom Actions (has FlutterFlow-specific imports, will show errors in normal IDE)
-- `README.md` - Integration guide for FlutterFlow developers
-
-**Important**: Files in [lib/flutterflow/](lib/flutterflow/) are **examples only** and meant to be copied into FlutterFlow projects. They reference FlutterFlow-specific imports that don't exist in this package. See [lib/flutterflow/README.md](lib/flutterflow/README.md) for the integration walkthrough.
+The FlutterFlow custom actions live in the docs, not in this package:
+https://docs.linkgravity.io/guides/flutterflow. They call the SDK's public API directly.
+`lib/flutterflow/` was removed in 0.6.1; don't add FlutterFlow-specific code back under
+`lib/`. Every file there is a public library that apps can import, so it has to be kept
+working and compatible.
 
 ## Important Implementation Details
 
@@ -165,7 +165,7 @@ This is a Flutter plugin package with:
 
 - [README.md](README.md) - Main SDK documentation and API reference
 - [CHANGELOG.md](CHANGELOG.md) - Version history and breaking changes
-- [lib/flutterflow/README.md](lib/flutterflow/README.md) - FlutterFlow integration guide
+- [FlutterFlow guide](https://docs.linkgravity.io/guides/flutterflow) - FlutterFlow custom actions (external docs)
 
 ## Common Patterns
 
