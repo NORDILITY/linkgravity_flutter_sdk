@@ -346,6 +346,14 @@ class LinkGravityClient {
           '✅ Deferred deep link: ${match.deepLinkUrl} (method: ${match.matchMethod})',
         );
 
+        // Apply UTM from the deferred match before tracking events so first-launch
+        // events (deferred_link_opened, app_opened) and client.currentUTM carry it.
+        if (match.utm != null && match.utm!.isNotEmpty) {
+          setUTM(match.utm);
+        } else {
+          await _analytics.reloadCachedUTM();
+        }
+
         await _analytics.trackEvent(EventType.deferredLinkOpened, {
           'linkId': match.linkId,
           'shortCode': match.shortCode,
@@ -365,6 +373,11 @@ class LinkGravityClient {
             id: match.linkId ?? match.shortCode ?? 'deferred',
             linkId: match.linkId,
             shortCode: match.shortCode,
+            utmSource: match.utm?.source ?? _analytics.cachedUTM?.source,
+            utmMedium: match.utm?.medium ?? _analytics.cachedUTM?.medium,
+            utmCampaign: match.utm?.campaign ?? _analytics.cachedUTM?.campaign,
+            utmTerm: match.utm?.term ?? _analytics.cachedUTM?.term,
+            utmContent: match.utm?.content ?? _analytics.cachedUTM?.content,
             deepLinkPath: match.deepLinkUrl,
             deepLinkParams: match.params?.map((k, v) => MapEntry(k, v.toString())),
             isDeferred: true,
@@ -388,6 +401,9 @@ class LinkGravityClient {
           _deepLink.linkController.add(link);
         }
       } else {
+        // Even without a LinkGravity link match, Android Play Install Referrer
+        // may have cached UTM parameters from a Play Store campaign link.
+        await _analytics.reloadCachedUTM();
         LinkGravityLogger.debug('No deferred deep link found');
       }
     } catch (e, stackTrace) {

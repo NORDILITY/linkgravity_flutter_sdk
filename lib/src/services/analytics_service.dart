@@ -96,6 +96,10 @@ class AnalyticsService {
     LinkGravityLogger.info('Analytics service initialized');
   }
 
+  /// Reload cached install UTM parameters from storage (e.g. after first-launch
+  /// Play Install Referrer lookup writes them).
+  Future<void> reloadCachedUTM() => _loadCachedUTM();
+
   /// Load cached UTM parameters from install
   ///
   /// These UTM parameters are automatically attached to all tracked events
