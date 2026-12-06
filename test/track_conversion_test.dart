@@ -105,4 +105,63 @@ void main() {
     expect(event.containsKey('revenue'), isFalse);
     expect(event.containsKey('currency'), isFalse);
   });
+
+  test('refuses revenue: 0 without currency and currency without revenue', () async {
+    // Backend enforces (revenue == null) === (currency == null).
+    final zeroNoCurrency = await client.trackConversion(type: 'trial', revenue: 0);
+    final currencyNoRevenue = await client.trackConversion(type: 'trial', currency: 'EUR');
+    final blankCurrency = await client.trackConversion(
+      type: 'purchase',
+      revenue: 10,
+      currency: '   ',
+    );
+    await client.flushEvents();
+
+    expect(zeroNoCurrency, isFalse);
+    expect(currencyNoRevenue, isFalse);
+    expect(blankCurrency, isFalse);
+    expect(seen.bodies, isEmpty);
+  });
+
+  test('merges config.globalMetadata into trackConversion (caller metadata wins)', () async {
+    final httpClient = MockClient((request) async {
+      if (request.body.isNotEmpty) {
+        seen.bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+      }
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+    final api = ApiService(
+      baseUrl: 'https://api.example.test',
+      apiKey: 'pk_live_conversion_test',
+      client: httpClient,
+    );
+    final storage = StorageService();
+    final metaClient = LinkGravityClient.forTesting(
+      baseUrl: 'https://api.example.test',
+      apiKey: 'pk_live_conversion_test',
+      config: LinkGravityConfig(
+        globalMetadata: const {'appFlavor': 'prod', 'tier': 'free'},
+      ),
+      api: api,
+      deepLink: DeepLinkService(),
+      fingerprint: FingerprintService(),
+      storage: storage,
+      analytics: AnalyticsService(api: api, storage: storage),
+    );
+
+    final ok = await metaClient.trackConversion(
+      type: 'purchase',
+      revenue: 19.99,
+      currency: 'EUR',
+      transactionId: 'ord-meta-1',
+      metadata: const {'tier': 'starter', 'plan': 'annual'},
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(ok, isTrue);
+    final props = seen.events.single['properties'] as Map<String, dynamic>;
+    expect(props['appFlavor'], 'prod');
+    expect(props['tier'], 'starter');
+    expect(props['plan'], 'annual');
+  });
 }

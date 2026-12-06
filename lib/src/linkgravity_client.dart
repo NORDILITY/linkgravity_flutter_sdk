@@ -879,22 +879,35 @@ class LinkGravityClient {
   }) async {
     _ensureInitialized();
 
-    // `currency` no longer defaults to 'USD'. It used to, so an app selling in euros that
-    // never set it filed every sale as dollars — permanently, and with nothing to indicate
-    // it. An invented currency is worse than a missing one.
-    if ((revenue ?? 0) > 0 && currency == null) {
+    // `currency` and `revenue` are an inseparable pair on the backend (Zod + DB CHECK).
+    // Refuse half the pair client-side — including `revenue: 0` without a currency — so
+    // the event isn't silently dropped by a 400 response, and never guess a currency.
+    final trimmedCurrency = currency?.trim();
+    final hasCurrency = trimmedCurrency != null && trimmedCurrency.isNotEmpty;
+    if (revenue != null && !hasCurrency) {
       LinkGravityLogger.error(
-        'trackConversion: currency is required when revenue > 0. '
-        'The conversion was not tracked — an invented currency is worse than a missing one.',
+        'trackConversion: currency is required whenever revenue is set (including 0). '
+        'Omit both revenue and currency for non-monetary conversions.',
+      );
+      return false;
+    }
+    if (revenue == null && hasCurrency) {
+      LinkGravityLogger.error(
+        'trackConversion: revenue is required when currency is provided. '
+        'The conversion was not tracked.',
       );
       return false;
     }
 
+    final mergedMetadata = (config.globalMetadata != null || metadata != null)
+        ? <String, dynamic>{...?config.globalMetadata, ...?metadata}
+        : null;
+
     await _analytics.trackEvent(
       type,
-      metadata,
+      mergedMetadata,
       revenue,
-      currency,
+      hasCurrency ? trimmedCurrency : null,
       transactionId,
     );
 
