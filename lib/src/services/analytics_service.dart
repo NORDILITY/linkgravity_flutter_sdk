@@ -96,6 +96,10 @@ class AnalyticsService {
     LinkGravityLogger.info('Analytics service initialized');
   }
 
+  /// Reload cached install UTM parameters from storage (e.g. after first-launch
+  /// Play Install Referrer lookup writes them).
+  Future<void> reloadCachedUTM() => _loadCachedUTM();
+
   /// Load cached UTM parameters from install
   ///
   /// These UTM parameters are automatically attached to all tracked events
@@ -257,30 +261,71 @@ class AnalyticsService {
 
     final attribution = await _batchAttribution();
 
-    try {
-      if (_isOnline) {
-        await _api.sendBatch(
-          events,
-          deviceId: attribution.deviceId,
-          linkId: attribution.linkId,
-        );
-        await _storage.saveLastEventSync();
-        LinkGravityLogger.info('Successfully sent ${events.length} events');
-      } else {
-        throw Exception('No internet connection');
-      }
-    } catch (e) {
-      LinkGravityLogger.error('Failed to send events batch', e);
-
-      // Store failed events for retry if offline queue is enabled
-      if (offlineQueueEnabled) {
-        await _storage.saveFailedEvents(events);
-        LinkGravityLogger.info('Saved ${events.length} events to offline queue');
-      } else {
-        LinkGravityLogger.warning(
-            'Offline queue disabled, ${events.length} events lost');
-      }
+    final List<AnalyticsEvent> unsent;
+    if (_isOnline) {
+      unsent = await _sendByUser(
+        events,
+        deviceId: attribution.deviceId,
+        linkId: attribution.linkId,
+      );
+    } else {
+      LinkGravityLogger.error(
+          'Failed to send events batch', Exception('No internet connection'));
+      unsent = events;
     }
+
+    if (unsent.isEmpty) {
+      await _storage.saveLastEventSync();
+      LinkGravityLogger.info('Successfully sent ${events.length} events');
+      return;
+    }
+
+    // Store failed events for retry if offline queue is enabled
+    if (offlineQueueEnabled) {
+      await _storage.saveFailedEvents(unsent);
+      LinkGravityLogger.info('Saved ${unsent.length} events to offline queue');
+    } else {
+      LinkGravityLogger.warning(
+          'Offline queue disabled, ${unsent.length} events lost');
+    }
+  }
+
+  /// Sends [events] as one POST per run of consecutive events that share a `userId`,
+  /// and returns the events that were not sent (empty when everything went out).
+  ///
+  /// The backend reads `userId` once per batch, and `sendBatch` used to take it from
+  /// the first event. A batch that began before `setUserId` therefore carried no user
+  /// at all, so a purchase made right after login arrived anonymous. Splitting at each
+  /// change keeps pre-login events anonymous, post-login events attributed, and
+  /// post-logout events anonymous again. Order is preserved.
+  ///
+  /// Sending stops at the first failed run: the runs before it were delivered and must
+  /// not be queued again, or a retry would count them twice.
+  Future<List<AnalyticsEvent>> _sendByUser(
+    List<AnalyticsEvent> events, {
+    String? deviceId,
+    String? linkId,
+  }) async {
+    var start = 0;
+    while (start < events.length) {
+      final userId = events[start].userId;
+      var end = start + 1;
+      while (end < events.length && events[end].userId == userId) {
+        end++;
+      }
+      try {
+        await _api.sendBatch(
+          events.sublist(start, end),
+          deviceId: deviceId,
+          linkId: linkId,
+        );
+      } catch (e) {
+        LinkGravityLogger.error('Failed to send events batch', e);
+        return events.sublist(start);
+      }
+      start = end;
+    }
+    return const [];
   }
 
   /// Schedule automatic batch flush
@@ -330,14 +375,22 @@ class AnalyticsService {
         // through the offline queue arrived unattributed — the exact failure this
         // release exists to fix, surviving in the one path that is hardest to notice.
         final attribution = await _batchAttribution();
-        await _api.sendBatch(
+        final unsent = await _sendByUser(
           failed,
           deviceId: attribution.deviceId,
           linkId: attribution.linkId,
         );
+        if (unsent.length == failed.length) {
+          // Nothing went out; the queue is unchanged.
+          return;
+        }
+        // Some runs were delivered: keep only the rest, so they aren't sent twice.
         await _storage.clearFailedEvents();
+        if (unsent.isNotEmpty) {
+          await _storage.saveFailedEvents(unsent);
+        }
         LinkGravityLogger.info(
-            'Successfully sent ${failed.length} failed events');
+            'Sent ${failed.length - unsent.length} of ${failed.length} failed events');
       } else {
         LinkGravityLogger.debug('Still offline, failed events remain queued');
       }

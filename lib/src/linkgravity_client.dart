@@ -346,6 +346,14 @@ class LinkGravityClient {
           '✅ Deferred deep link: ${match.deepLinkUrl} (method: ${match.matchMethod})',
         );
 
+        // Apply UTM from the deferred match before tracking events so first-launch
+        // events (deferred_link_opened, app_opened) and client.currentUTM carry it.
+        if (match.utm != null && match.utm!.isNotEmpty) {
+          setUTM(match.utm);
+        } else {
+          await _analytics.reloadCachedUTM();
+        }
+
         await _analytics.trackEvent(EventType.deferredLinkOpened, {
           'linkId': match.linkId,
           'shortCode': match.shortCode,
@@ -365,6 +373,11 @@ class LinkGravityClient {
             id: match.linkId ?? match.shortCode ?? 'deferred',
             linkId: match.linkId,
             shortCode: match.shortCode,
+            utmSource: match.utm?.source ?? _analytics.cachedUTM?.source,
+            utmMedium: match.utm?.medium ?? _analytics.cachedUTM?.medium,
+            utmCampaign: match.utm?.campaign ?? _analytics.cachedUTM?.campaign,
+            utmTerm: match.utm?.term ?? _analytics.cachedUTM?.term,
+            utmContent: match.utm?.content ?? _analytics.cachedUTM?.content,
             deepLinkPath: match.deepLinkUrl,
             deepLinkParams: match.params?.map((k, v) => MapEntry(k, v.toString())),
             isDeferred: true,
@@ -388,6 +401,9 @@ class LinkGravityClient {
           _deepLink.linkController.add(link);
         }
       } else {
+        // Even without a LinkGravity link match, Android Play Install Referrer
+        // may have cached UTM parameters from a Play Store campaign link.
+        await _analytics.reloadCachedUTM();
         LinkGravityLogger.debug('No deferred deep link found');
       }
     } catch (e, stackTrace) {
@@ -622,6 +638,40 @@ class LinkGravityClient {
     }
     if (link.isEmpty || link == '/') return;
 
+    // A pre-resolved deferred link without an in-app route arrives as its full
+    // web destination URL (e.g. "https://example.com/sale"). Preserve the scheme
+    // and host verbatim (stripping only internal `lgr_cid`) so the host app's
+    // `target.startsWith('http')` check can hand it to `url_launcher`.
+    if (isResolved &&
+        (link.startsWith('http://') || link.startsWith('https://'))) {
+      final uri = Uri.tryParse(link);
+      if (uri == null) return;
+      final String cleanUrl;
+      if (uri.queryParametersAll.containsKey('lgr_cid')) {
+        // Rebuilt with the Uri constructor rather than `uri.replace`: there a
+        // null `queryParameters` means "keep the existing query", so a link
+        // whose only parameter was lgr_cid kept it. queryParametersAll keeps
+        // repeated parameters (a=1&a=2) intact.
+        final cleanedParams =
+            Map<String, List<String>>.from(uri.queryParametersAll)
+              ..remove('lgr_cid');
+        cleanUrl = Uri(
+          scheme: uri.scheme,
+          userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+          host: uri.host,
+          port: uri.hasPort ? uri.port : null,
+          path: uri.path,
+          queryParameters: cleanedParams.isEmpty ? null : cleanedParams,
+          fragment: uri.hasFragment ? uri.fragment : null,
+        ).toString();
+      } else {
+        cleanUrl = link;
+      }
+      LinkGravityLogger.info('✅ Pre-resolved web URL, navigating: $cleanUrl');
+      _globalOnNavigate!(cleanUrl);
+      return;
+    }
+
     final (path, params) = _splitLink(link);
     if (path.isEmpty || path == '/') return;
 
@@ -829,22 +879,35 @@ class LinkGravityClient {
   }) async {
     _ensureInitialized();
 
-    // `currency` no longer defaults to 'USD'. It used to, so an app selling in euros that
-    // never set it filed every sale as dollars — permanently, and with nothing to indicate
-    // it. An invented currency is worse than a missing one.
-    if ((revenue ?? 0) > 0 && currency == null) {
+    // `currency` and `revenue` are an inseparable pair on the backend (Zod + DB CHECK).
+    // Refuse half the pair client-side — including `revenue: 0` without a currency — so
+    // the event isn't silently dropped by a 400 response, and never guess a currency.
+    final trimmedCurrency = currency?.trim();
+    final hasCurrency = trimmedCurrency != null && trimmedCurrency.isNotEmpty;
+    if (revenue != null && !hasCurrency) {
       LinkGravityLogger.error(
-        'trackConversion: currency is required when revenue > 0. '
-        'The conversion was not tracked — an invented currency is worse than a missing one.',
+        'trackConversion: currency is required whenever revenue is set (including 0). '
+        'Omit both revenue and currency for non-monetary conversions.',
+      );
+      return false;
+    }
+    if (revenue == null && hasCurrency) {
+      LinkGravityLogger.error(
+        'trackConversion: revenue is required when currency is provided. '
+        'The conversion was not tracked.',
       );
       return false;
     }
 
+    final mergedMetadata = (config.globalMetadata != null || metadata != null)
+        ? <String, dynamic>{...?config.globalMetadata, ...?metadata}
+        : null;
+
     await _analytics.trackEvent(
       type,
-      metadata,
+      mergedMetadata,
       revenue,
-      currency,
+      hasCurrency ? trimmedCurrency : null,
       transactionId,
     );
 

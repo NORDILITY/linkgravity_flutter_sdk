@@ -8,7 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.1] - 2026-12-06
 
 ### Fixed
+- **Deferred links without an in-app route now reach `onNavigate` as their full web URL.** The SDK used to strip the host, so your router received `/sale`, a route your app doesn't have, and a link to a site's root was dropped entirely. `onNavigate` now receives e.g. `https://example.com/sale`. **Check your `onNavigate`:** if it passes every target straight to your router, open targets starting with `http` in the browser instead (see the Quick Start). The internal `lgr_cid` parameter is still removed.
+- **Events tracked after `setUserId` now carry the user.** A batch carries one `userId`, and the SDK took it from the batch's first event, so a purchase made right after login went out anonymous whenever an earlier event was still queued. Batches are now split wherever the user changes: events before login stay anonymous, events after it carry the user, events after `clearUserId` are anonymous again. If one part of a split batch fails, only the parts not yet delivered go to the offline queue, so nothing is counted twice.
 - **Links opened through a custom URL scheme no longer leak a `url` parameter into your routes.** When an in-app browser falls back to the URL scheme, the redirect server opens `<scheme>://<shortCode>?url=<route>`, and the SDK forwarded that `url` onto the resolved route, so your router received e.g. `/product/123?url=%2Fproduct%2F123`. It is now stripped for custom-scheme links only. An https link or a deferred route keeps a `url` parameter of your own.
+- **`currentUTM` is now populated on first launch after a deferred install.** It stayed empty until the next launch. The UTM of the deferred match is applied before the first events are tracked, cached Play Install Referrer UTMs are loaded right after the first-launch check, and both are stored on the `AttributionData` that `getAttribution()` returns.
+- **`trackConversion` refuses half of the revenue/currency pair.** The backend stores both or neither, so `revenue: 0` without a currency, a currency without revenue, or a blank currency was sent and then rejected with a 400. Such a call now returns `false` and logs why. `trackConversion` also includes `config.globalMetadata`, like `trackEvent` always did; your own `metadata` wins on a key clash.
+- **Android release builds can reach the network.** Flutter's app template grants `android.permission.INTERNET` only in debug and profile builds; the plugin now declares it, so release builds get it too.
+- **iOS:** the podspec still carried the plugin template's placeholders (version `0.0.1`, `example.com`, "Your Company"), and the privacy manifest was never included in the build. Both are fixed. The manifest declares what the SDK collects by default: a device ID and product interaction, neither linked to the user nor used for tracking (see "iOS privacy" in the README).
 
 ### Deprecated
 - `LinkParams.metadata`, `tags` and `campaignId`, and `DeepLinkConfig.iosAppStoreUrl`, `androidPlayStoreUrl`, `customScheme` and `params`. They were accepted and then silently dropped: none of them was ever sent, and the backend has no field for them. Store URLs and the URL scheme are set once per app in the LinkGravity dashboard. Passing them now shows a deprecation warning instead of suggesting the value was stored. They will be removed in 0.7.0.
@@ -17,12 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `lib/flutterflow/` (`actions.dart` and its README). It is a removal in a patch release because the SDK has no production users yet; if you imported `package:linkgravity_flutter_sdk/flutterflow/actions.dart`, use the custom actions in the [FlutterFlow guide](https://docs.linkgravity.io/guides/flutterflow) instead. The folder had drifted from the SDK: its actions took a single API key, none of them called `handleDeepLinks`, and its README pointed at a file that doesn't exist.
 
 ### Documentation
-- The install line said `^0.5.0`, which was never published, so copying it made `flutter pub get` fail. It now says `^0.6.0`.
+- The install line said `^0.5.0`, which was never published, so copying it made `flutter pub get` fail. It now says `^0.6.1`.
+- The Quick Start shows how to handle a web URL in `onNavigate`. The API reference lists `currentUTM` and `trackConversion(metadata:)`.
+- New "iOS privacy" section: what the SDK declares, and what you declare yourself when you call `setUserId`, track revenue or use IDFA.
 - **The platform setup now works as written.** The Android snippet promised a metadata tag it didn't contain. Without `flutter_deeplinking_enabled` = false (Android) and `FlutterDeepLinkingEnabled` = false (iOS), Flutter 3.27+ hands `/<shortCode>` to your router before the SDK has resolved it. The Android intent filter is now a single https line with its host; http doesn't take part in App Links verification.
 - New section on registering the custom URL scheme, which in-app browsers fall back to.
 - `handleDeepLinks` documents that an unknown short code or an offline device delivers the raw path (e.g. `/summer`), so your router needs an unknown-route fallback.
 - Removed the "100% deterministic" and "~85-90% accuracy" claims, which nothing measured. The README now states what the matching actually does: the Install Referrer for Google Play installs (90 days), otherwise best-effort matching within 24 hours, or 30 minutes when the network address differs.
-- The example app matches the README's native setup.
+- The example app matches the README's native setup and uses the `linkg.io` host.
 - The API docs' quick start no longer shows code that doesn't compile (`deepLink.path` on what is a `String`). It also listened to the raw `onDeepLink` stream, which skips short-code resolution; it now uses `handleDeepLinks`, like the README.
 
 ## [0.6.0] - 2026-11-09
