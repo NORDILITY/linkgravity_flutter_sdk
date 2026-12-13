@@ -367,5 +367,54 @@ void main() {
           await completer.future.timeout(const Duration(seconds: 5));
       expect(navigatedPath, '/details');
     });
+
+    test('pre-resolved web-only deferred link preserves scheme and host',
+        () async {
+      final received = <String>[];
+
+      client.handleDeepLinks(
+        onNavigate: (target) => received.add(target),
+      );
+
+      await client.processDeepLink(
+        'https://example.com/sale?promo=SAVE20&lgr_cid=ck_123',
+        isResolved: true,
+        isFromDeferredMatch: true,
+      );
+      await client.processDeepLink(
+        'https://example.com/',
+        isResolved: true,
+        isFromDeferredMatch: true,
+      );
+
+      expect(received, [
+        'https://example.com/sale?promo=SAVE20',
+        'https://example.com/',
+      ]);
+    });
+
+    test('pre-resolved web URL: lgr_cid is stripped even when it is the only '
+        'parameter, and repeated parameters survive', () async {
+      final received = <String>[];
+      client.handleDeepLinks(onNavigate: (target) => received.add(target));
+
+      for (final link in [
+        'https://example.com/sale?lgr_cid=ck_1',
+        'https://example.com?lgr_cid=ck_1',
+        'https://example.com/s?a=1&a=2&lgr_cid=ck_1#top',
+      ]) {
+        await client.processDeepLink(
+          link,
+          isResolved: true,
+          isFromDeferredMatch: true,
+        );
+      }
+
+      expect(received, [
+        'https://example.com/sale',
+        'https://example.com',
+        'https://example.com/s?a=1&a=2#top',
+      ]);
+    });
   });
 }

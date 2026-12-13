@@ -8,12 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Key Capabilities:**
 - **Deferred Deep Linking**: Android (exact via Play Install Referrer for Google Play installs, best-effort otherwise), iOS (best-effort fingerprint matching). No accuracy figures: nothing measures them, so don't put percentages in docs
-- **Link Creation**: Create LinkGravity short links (`createDynamicLink`). Retrieval and
+- **Link Creation**: Create LinkGravity short links (`createLink`). Retrieval and
   mutation were removed in 0.4.0 — those routes are session-authenticated, so the public
   key an app ships with could never pass
 - **Deep Link Handling**: Universal Links (iOS) and App Links (Android)
 - **Analytics & Attribution**: Event tracking, conversion tracking, and offline queue
-- **FlutterFlow Integration**: Custom Actions and simplified route registration API
+- **FlutterFlow Integration**: Documented custom actions at https://docs.linkgravity.io/guides/flutterflow (no code under `lib/flutterflow/`)
 
 ## Development Commands
 
@@ -125,8 +125,7 @@ working and compatible.
 The SDK uses `Authorization: Bearer <apiKey>` header format (not `X-API-Key`).
 
 ### Analytics Ingest (0.5.0)
-Event batches go to `POST /api/v1/sdk/events`, **not** `/api/v1/events` — the latter is
-kept for one release and then becomes session-only. A batch must carry `deviceId` (and
+Event batches go to `POST /api/v1/sdk/events`, **not** `/api/v1/events` (`410 Gone`). A batch must carry `deviceId` (and
 `linkId` when known): the backend scopes events by project and attributes them from these,
 and a batch without them lands unattributed and invisible to the dashboard, with no error
 on either side. That was the state of every release before 0.5.0.
@@ -170,7 +169,7 @@ This is a Flutter plugin package with:
 ## Common Patterns
 
 ### Adding a New Service Method
-1. Add method to appropriate servilinkgravity.dartb/src/linkgravity.dart
+1. Add method to the appropriate service in `lib/src/services/`
 2. Expose through LinkGravityClient in [lib/src/linkgravity_client.dart](lib/src/linkgravity_client.dart)
 3. Export in [lib/linkgravity.dart](lib/linkgravity.dart) if public API
 4. Add unit tests in [test/services/](test/services/)
@@ -178,12 +177,16 @@ This is a Flutter plugin package with:
 ### Adding a New Model
 1. Create model file in [lib/src/models/](lib/src/models/)
 2. Include `fromJson()`, `toJson()`, and `copyWith()` methods
-3. Export in [lib/linkgravity.dart](lib/linkgravity.dart)
+3. Export in [lib/linkgravity.dart](lib/linkgravity.dart) if public API
 4. Add unit tests in [test/models/](test/models/)
 
 ### Working with Platform Channels
 - Android: Modify [android/src/main/kotlin/](android/src/main/kotlin/) Kotlin files
 - iOS: Modify [ios/Classes/](ios/Classes/) Swift files (e.g. add a new method case in `LinkGravityFlutterSdkPlugin.swift`)
-- Dart interface: linkgravity.dart_platflinkgravity.dartgravity_flutter_sdk_platform_interface.dart)
+- Dart interface: [lib/linkgravity_flutter_sdk_platform_interface.dart](lib/linkgravity_flutter_sdk_platform_interface.dart)
 - Method channel: [lib/linkgravity_flutter_sdk_method_channel.dart](lib/linkgravity_flutter_sdk_method_channel.dart)
-linkgravity.dartlinkgravity.dart
+
+### Release Checklist
+- Keep `pubspec.yaml` and `ios/linkgravity_flutter_sdk.podspec` versions in sync.
+- Run `flutter test`, `flutter analyze`, and `dart pub publish --dry-run` before publishing.
+- After `dart pub publish`, update the `^x.y.z` install lines in `linkgravity/docs-site/content/docs/` (checked by `npm run check-sdk-version`).

@@ -37,12 +37,19 @@ void main() async {
 
   // Route regular and deferred deep links through go_router.
   LinkGravityClient.instance.handleDeepLinks(
-    onNavigate: (path) {
-      _handledLinks.value = [..._handledLinks.value, path];
+    onNavigate: (target) {
+      _handledLinks.value = [..._handledLinks.value, target];
+      if (target.startsWith('http')) {
+        // Web-only link without an in-app route — in production open via url_launcher.
+        _scaffoldMessengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text('Web destination: $target')),
+        );
+        return;
+      }
       _scaffoldMessengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text('Navigate to: $path')),
+        SnackBar(content: Text('Navigate to: $target')),
       );
-      _router.go(path);
+      _router.go(target);
     },
   );
 
@@ -89,7 +96,9 @@ class _MyHomePageState extends State<MyHomePage> {
     if (attribution != null) {
       setState(() {
         _attribution =
-            'Campaign: ${attribution.campaignId ?? "None"}\n'
+            'Short Code: ${attribution.shortCode ?? "None"}\n'
+            'Route: ${attribution.deepLinkPath ?? "None"}\n'
+            'Campaign: ${attribution.utmCampaign ?? "None"}\n'
             'Source: ${attribution.utmSource ?? "None"}\n'
             'Is Deferred: ${attribution.isDeferred}';
       });

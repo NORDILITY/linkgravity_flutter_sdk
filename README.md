@@ -11,7 +11,7 @@ FlutterFlow: see https://docs.linkgravity.io/guides/flutterflow
 
 ```yaml
 dependencies:
-  linkgravity_flutter_sdk: ^0.6.0
+  linkgravity_flutter_sdk: ^0.6.1
 ```
 
 ```bash
@@ -53,11 +53,17 @@ get the `baseUrl` and platform-specific API keys from your [LinkGravity](https:/
 The SDK resolves short codes automatically and delivers the final route through a callback.
 
 ```dart
-// In your home page's initState or equivalent
+// In main() after initialize(), or your root widget
 LinkGravityClient.instance.handleDeepLinks(
-  onNavigate: (path) {
-    // path is the resolved route, e.g. "/product/123?ref=campaign"
-    if (context.mounted) context.go(path);
+  onNavigate: (target) {
+    if (target.startsWith('http')) {
+      // A link without an in-app route arrives as its web destination.
+      // launchUrl comes from the url_launcher package.
+      launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+    } else {
+      // target is the resolved route, e.g. "/product/123?ref=campaign"
+      router.go(target);
+    }
   },
 );
 ```
@@ -207,6 +213,19 @@ In-app browsers (Instagram, Facebook, etc.) often don't open Universal Links or 
 </intent-filter>
 ```
 
+### iOS privacy
+
+The plugin ships a privacy manifest (`PrivacyInfo.xcprivacy`) that Xcode merges into your app's privacy report. By default it declares two collected data types, both **not linked** to the user's identity and **not used for tracking**:
+
+- **Device ID**: for app functionality (deferred deep link matching) and analytics.
+- **Product interaction**: the events the SDK sends, for analytics.
+
+Some optional APIs collect more. If your app calls them, declare that data in your own App Store Connect privacy disclosures:
+
+- `setUserId`: your user id is sent with every event, so that data becomes linked to the user.
+- `trackConversion` with `revenue`: purchase history.
+- `requestTrackingAuthorization` / `getIDFA`: the advertising identifier, which counts as tracking. Your app also needs an `NSUserTrackingUsageDescription` in `Info.plist`.
+
 ## Configuration
 
 ```dart
@@ -259,18 +278,19 @@ dashboard for that.
 | Method | Description |
 |--------|-------------|
 | `trackEvent(String, Map?)` | Track a custom event |
-| `trackConversion({type, revenue, currency, transactionId})` | Track a conversion. `currency` is required with `revenue`; `transactionId` makes retries idempotent. Returns `true` when queued |
+| `trackConversion({type, revenue, currency, transactionId, metadata})` | Track a conversion. `currency` is required whenever `revenue` is set (including `0`); `transactionId` makes retries idempotent. Returns `true` when queued |
 | `flushEvents()` | Flush pending event batch |
 | `getAttribution()` | Get attribution data for this device |
 | `setUserId(String)` | Associate events with a user |
 | `clearUserId()` | Clear user association |
-| `setUTM(UTMParams?)` | Override UTM attribution |
+| `currentUTM` | Active UTM parameters cached for this session |
+| `setUTM(UTMParams?)` | Override (or clear with `null`) UTM attribution |
 | `getInstallReferrerUTM()` | Get UTM from Android Install Referrer |
 
 ## Troubleshooting
 
 **Deep links not opening the app?**
-Verify your App Links (Android) or Universal Links (iOS) configuration. Test with `adb shell am start -a android.intent.action.VIEW -d "https://your-domain.com/test"` on Android.
+Verify your App Links (Android) or Universal Links (iOS) configuration. Test with `adb shell am start -a android.intent.action.VIEW -d "https://{your_project_subdomain}.linkg.io/test"` on Android.
 
 **Deferred deep link not found after install?**
 On Android, the app must be installed from the Play Store (not sideloaded) for the Install Referrer to work. On iOS, fingerprint matching can be affected by VPNs or shared networks.
@@ -297,7 +317,9 @@ flutter analyze
 
 ### Release
 
-Test first with `dart pub publish --dry-run` then run `dart pub publish`
+1. Update `pubspec.yaml`, `ios/linkgravity_flutter_sdk.podspec`, `CHANGELOG.md`, and the install line in this `README.md`.
+2. Run `flutter test && flutter analyze` and `dart pub publish --dry-run`.
+3. Run `dart pub publish`.
 
 ## License
 
